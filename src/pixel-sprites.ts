@@ -323,7 +323,7 @@ export function drawSprite(
   const startY = Math.floor(y);
   const compiled = compileSprite(sprite);
 
-  if (typeof document !== "undefined" && typeof HTMLCanvasElement !== "undefined") {
+  if (typeof createEl === "function" && typeof HTMLCanvasElement !== "undefined") {
     let colorKey = "";
     for (let i = 0; i < compiled.groups.length; i++) {
       const color = colorMap[compiled.groups[i].ch] ?? "";
@@ -332,7 +332,7 @@ export function drawSprite(
 
     let cached = compiled.canvasCache.get(colorKey);
     if (!cached) {
-      const offscreen = document.createElement("canvas");
+      const offscreen = createEl("canvas");
       offscreen.width = compiled.width;
       offscreen.height = compiled.height;
       const octx = offscreen.getContext("2d");

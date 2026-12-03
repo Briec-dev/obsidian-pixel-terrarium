@@ -37,6 +37,10 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
     void this.flushPendingSliderPatches();
   }
 
+  getSettingDefinitions() {
+    return [];
+  }
+
   private queueSettingsPatch(patch: Partial<PixelWeatherSettings>): void {
     this.pendingSettingsPatch = {
       ...(this.pendingSettingsPatch ?? {}),
@@ -89,6 +93,10 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
   }
 
   display(): void {
+    this.renderSettings();
+  }
+
+  private renderSettings(): void {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("pixel-weather-settings");
@@ -111,7 +119,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
       effectiveCondition,
       async () => {
         await this.host.refreshWeather(true);
-        this.display();
+        this.renderSettings();
       },
     );
 
@@ -124,7 +132,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
       },
       queueSettingsPatch: (patch) => this.queueSettingsPatch(patch),
       onCitySearch: (query) => this.handleCitySearch(query),
-      onRedisplay: () => this.display(),
+      onRedisplay: () => this.renderSettings(),
     });
 
     // Section 2: Companion Tree
@@ -139,7 +147,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
       setConfirmResetTree: (val) => {
         this.confirmResetTree = val;
       },
-      onRedisplay: () => this.display(),
+      onRedisplay: () => this.renderSettings(),
     });
 
     // Section 3: General
@@ -156,7 +164,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
           .setValue(settings.language)
           .onChange(async (val) => {
             await this.host.updateSettings({ language: val as PluginLanguage });
-            this.display();
+            this.renderSettings();
           }),
       );
   }
@@ -186,7 +194,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
         }),
       );
 
-      this.display();
+      this.renderSettings();
       if (results.length > 1 && this.cityResultsEl) {
         this.renderCitySuggestions(results);
       }
@@ -207,7 +215,7 @@ export class PixelWeatherSettingTab extends PluginSettingTab {
       chip.addEventListener("click", () => {
         void (async () => {
           await this.host.selectLocation(loc);
-          this.display();
+          this.renderSettings();
         })();
       });
     }

@@ -155,7 +155,7 @@ export class LanternGlowCache {
   private pixelCache = new Map<string, HTMLCanvasElement>();
 
   getAmbientCanvas(isDark: boolean, isLightTheme: boolean): HTMLCanvasElement | null {
-    if (typeof document === "undefined" || typeof HTMLCanvasElement === "undefined") {
+    if (typeof createEl !== "function" || typeof HTMLCanvasElement === "undefined") {
       return null;
     }
     const key = `${isDark ? 1 : 0}|${isLightTheme ? 1 : 0}`;
@@ -167,7 +167,7 @@ export class LanternGlowCache {
     const half = size / 2;
     const peakAlpha = (isDark ? 0.34 : 0.2) * (isLightTheme ? 1.25 : 1);
 
-    const canvas = document.createElement("canvas");
+    const canvas = createEl("canvas");
     canvas.width = size;
     canvas.height = size;
     const gctx = canvas.getContext("2d");
@@ -186,7 +186,7 @@ export class LanternGlowCache {
     isLightTheme: boolean,
     flickerStep: number,
   ): HTMLCanvasElement | null {
-    if (typeof document === "undefined" || typeof HTMLCanvasElement === "undefined") {
+    if (typeof createEl !== "function" || typeof HTMLCanvasElement === "undefined") {
       return null;
     }
     const key = `${glowRadius}|${isDark ? 1 : 0}|${isLightTheme ? 1 : 0}|${flickerStep}`;
@@ -194,7 +194,7 @@ export class LanternGlowCache {
     if (existing) return existing;
 
     const size = glowRadius * 2 + 1;
-    const canvas = document.createElement("canvas");
+    const canvas = createEl("canvas");
     canvas.width = size;
     canvas.height = size;
     const gctx = canvas.getContext("2d");

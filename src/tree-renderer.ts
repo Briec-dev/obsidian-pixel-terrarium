@@ -556,8 +556,7 @@ export class TreeSimulation {
     }
 
     if (!this.offscreenPixelCanvas) {
-      const doc = ctx.canvas?.ownerDocument;
-      this.offscreenPixelCanvas = doc ? doc.createElement("canvas") : createEl("canvas");
+      this.offscreenPixelCanvas = createEl("canvas");
     }
     const off = this.offscreenPixelCanvas;
     if (off.width !== pw || off.height !== ph) {

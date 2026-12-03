@@ -1,6 +1,6 @@
 {
   "name": "pixel-terrarium",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Pixel Terrarium — Pixel-art live weather effects and a living companion tree for Obsidian.",
   "main": "main.js",
   "scripts": {

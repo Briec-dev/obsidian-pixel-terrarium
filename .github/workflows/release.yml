@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release version tag (must match manifest.json version, e.g., 1.0.0 without 'v')"
+        description: "Release version tag (must match manifest.json version, e.g., 1.0.1 without 'v')"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: write

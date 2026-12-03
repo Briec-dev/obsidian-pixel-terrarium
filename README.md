@@ -49,7 +49,7 @@
 
 ### 📥 Installation
 
-#### Option 1 — Obsidian Community Plugins (coming soon)
+#### Option 1 — Obsidian Community Plugins
 
 1. Open **Settings → Community plugins** in Obsidian.
 2. Click **Browse** and search for **Pixel Terrarium**.
@@ -67,9 +67,9 @@
 #### Option 3 — Manual Installation
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/Briec-dev/obsidian-pixel-terrarium/releases).
-2. Copy those 3 files into your vault at:
+2. Copy those 3 files into the plugin folder inside your vault:
    ```text
-   <YourVault>/.obsidian/plugins/pixel-terrarium/
+   .obsidian/plugins/pixel-terrarium/
    ```
 3. Reload community plugins in Obsidian and enable **Pixel Terrarium**.
 
@@ -103,7 +103,7 @@ Pixel Terrarium does not track analytics or collect personal data; it only queri
 
 ### 📥 Installation
 
-#### Option 1 — Store intégré d'Obsidian (bientôt disponible)
+#### Option 1 — Store intégré d'Obsidian
 
 1. Ouvrez **Paramètres → Modules complémentaires** dans Obsidian.
 2. Cliquez sur **Parcourir** et recherchez **Pixel Terrarium**.
@@ -121,9 +121,9 @@ Pixel Terrarium does not track analytics or collect personal data; it only queri
 #### Option 3 — Installation Manuelle
 
 1. Téléchargez `main.js`, `manifest.json` et `styles.css` depuis la dernière [Release GitHub](https://github.com/Briec-dev/obsidian-pixel-terrarium/releases).
-2. Copiez ces 3 fichiers dans votre coffre :
+2. Copiez ces 3 fichiers dans le dossier des plugins de votre coffre :
    ```text
-   <VotreCoffre>/.obsidian/plugins/pixel-terrarium/
+   .obsidian/plugins/pixel-terrarium/
    ```
 3. Rechargez la liste des modules complémentaires dans Obsidian et activez **Pixel Terrarium**.
 

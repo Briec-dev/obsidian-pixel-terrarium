@@ -236,13 +236,11 @@ export class EditorOverlayManager {
     hostEl: HTMLElement,
     settings: PixelWeatherSettings,
   ): void {
-    const doc = hostEl.ownerDocument;
-    const canvasEl = doc.createElement("canvas");
-    canvasEl.className = "pixel-weather-canvas";
-    canvasEl.setAttribute("aria-hidden", "true");
-
     hostEl.classList.add("pixel-weather-host");
-    hostEl.appendChild(canvasEl);
+    const canvasEl = hostEl.createEl("canvas", {
+      cls: "pixel-weather-canvas",
+      attr: { "aria-hidden": "true" },
+    });
 
     const ctx = canvasEl.getContext("2d");
     const simulation = new PixelWeatherSimulation();

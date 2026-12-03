@@ -207,35 +207,36 @@ export class FogRenderer {
     palette: PixelPalette,
     intensity: EffectIntensity,
   ): void {
+    if (w <= 0 || h <= 0) return;
+
+    const fogH = Math.max(1, Math.min(h, Math.ceil(h * 0.34)));
     const mult = getIntensityMultiplier(intensity);
     const shift1 = Math.floor(elapsedSec * 4.5);
     const shift2 = Math.floor(elapsedSec * 2.8);
     const nextKey = `${w}|${h}|${intensity}|${palette.fogPrimary}|${palette.fogSecondary}|${shift1}|${shift2}`;
 
-    const hasDomCanvas = typeof document !== "undefined" && typeof HTMLCanvasElement !== "undefined";
+    const hasDomCanvas = typeof createEl === "function" && typeof HTMLCanvasElement !== "undefined";
 
     if (nextKey !== this.key) {
       this.key = nextKey;
-      const total = w * h;
+      const total = w * fogH;
       if (this.cells.length !== total) {
         this.cells = new Uint8Array(total);
       } else {
         this.cells.fill(0);
       }
-      if (this.rowMask.length !== h) {
-        this.rowMask = new Uint8Array(h);
+      if (this.rowMask.length !== fogH) {
+        this.rowMask = new Uint8Array(fogH);
       } else {
         this.rowMask.fill(0);
       }
 
       const waveSec = shift1 / 4.5;
-      const topInv = 1 / (h * 0.34);
-      const botInv = 1 / (h * 0.28);
-      for (let y = 0; y < h; y++) {
+      const topInv = 1 / Math.max(1, h * 0.34);
+      for (let y = 0; y < fogH; y++) {
         const topNorm = Math.max(0, 1 - y * topInv);
-        const botNorm = Math.max(0, 1 - (h - 1 - y) * botInv);
         const wave = 0.5 + 0.5 * Math.sin(y * 0.18 + waveSec * 0.6);
-        const density = Math.min(0.75, (topNorm * 0.45 + botNorm * 0.42 + wave * 0.08) * mult);
+        const density = Math.min(0.75, topNorm * (0.45 + wave * 0.08) * mult);
         if (density <= 0.04) continue;
 
         const rowShift = y % 2 === 0 ? shift1 : -shift2;
@@ -258,11 +259,11 @@ export class FogRenderer {
 
       if (hasDomCanvas) {
         if (!this.canvas) {
-          this.canvas = document.createElement("canvas");
+          this.canvas = createEl("canvas");
         }
-        if (this.canvas.width !== w || this.canvas.height !== h) {
+        if (this.canvas.width !== w || this.canvas.height !== fogH) {
           this.canvas.width = w;
-          this.canvas.height = h;
+          this.canvas.height = fogH;
           this.imageData = null;
         }
         if (!this.ctx) {
@@ -276,9 +277,9 @@ export class FogRenderer {
             if (
               !this.imageData ||
               this.imageData.width !== w ||
-              this.imageData.height !== h
+              this.imageData.height !== fogH
             ) {
-              this.imageData = this.ctx.createImageData(w, h);
+              this.imageData = this.ctx.createImageData(w, fogH);
             }
             const data = this.imageData.data;
             const [r1, g1, b1] = parseHexRgb(palette.fogPrimary) ?? [156, 176, 201];
@@ -313,8 +314,8 @@ export class FogRenderer {
             }
             this.ctx.putImageData(this.imageData, 0, 0);
           } else {
-            this.ctx.clearRect(0, 0, w, h);
-            this.renderSpans(this.ctx, w, h, palette);
+            this.ctx.clearRect(0, 0, w, fogH);
+            this.renderSpans(this.ctx, w, fogH, palette);
           }
         }
       }
@@ -325,6 +326,6 @@ export class FogRenderer {
       return;
     }
 
-    this.renderSpans(ctx, w, h, palette);
+    this.renderSpans(ctx, w, fogH, palette);
   }
 }

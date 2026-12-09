@@ -1,4 +1,6 @@
 import type {
+  BaubleColor,
+  DecorationPackageId,
   Season,
   TimeOfDay,
   TreeSpecies,
@@ -33,6 +35,10 @@ export interface Translations {
     waterTooltip: string;
     placeLantern: string;
     placeBirdhouse: string;
+    placeBauble: string;
+    placeGarland: string;
+    baubleColors: Record<BaubleColor, string>;
+    baubleColorLabel: string;
     cancelPlacing: string;
     cancelPlacingTooltip: string;
     clearDecorations: string;
@@ -141,6 +147,15 @@ export interface Translations {
     freqLively: string;
     showSoilInfoName: string;
     showSoilInfoDesc: string;
+    decoPackagesHeader: string;
+    decoPackageDefaultName: string;
+    decoPackageDefaultDesc: string;
+    decoPackageChristmasName: string;
+    decoPackageChristmasDesc: string;
+    decoPackageModeAutoChristmas: string;
+    decoPackageModeEnabled: string;
+    decoPackageModeDisabled: string;
+    decoPackageNames: Record<DecorationPackageId, string>;
     previewHeader: string;
     previewAgeName: string;
     previewAgeDesc: string;

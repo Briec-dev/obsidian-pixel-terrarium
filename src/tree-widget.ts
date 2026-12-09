@@ -2,6 +2,7 @@ import { Platform } from "obsidian";
 import { FixedStepLoop } from "./shared/frame-loop";
 import { isPointInRect, toCachedRect, type CachedRect } from "./shared/geometry";
 import { clamp } from "./shared/math";
+import { isDecorationTypeActive } from "./tree/decoration-packages";
 import { placeDecorationWithCaps } from "./tree/decorations";
 import { applyWatering } from "./tree/growth";
 import {
@@ -17,6 +18,7 @@ import {
   type TreeWeatherInput,
 } from "./tree-renderer";
 import type {
+  BaubleColor,
   DecorationType,
   OverlaySide,
   PixelWeatherSettings,
@@ -41,6 +43,7 @@ export interface WidgetHostActions {
   getState(): TreeState;
   getWeatherInput(): TreeWeatherInput;
   getWeatherIsDay(): boolean | undefined;
+  getNow?(): Date;
   updateState(mutator: (state: TreeState) => TreeState): void;
 }
 
@@ -76,6 +79,7 @@ export class SideTreeWidget {
   private cachedDockRect: CachedRect | null = null;
 
   private placingDecoration: DecorationType | null = null;
+  private placingBaubleColor: BaubleColor = "red";
   private pointerPos: { x: number; y: number } | null = null;
   private lastExternalOverlapAt = 0;
 
@@ -112,6 +116,11 @@ export class SideTreeWidget {
       getSettings: () => this.host.getSettings(),
       getState: () => this.host.getState(),
       getSkeleton: () => this.ensureSkeleton(this.host.getSettings(), this.host.getState()),
+      getNow: () => this.host.getNow?.() ?? new Date(),
+      getBaubleColor: () => this.placingBaubleColor,
+      onSelectBaubleColor: (color) => {
+        this.placingBaubleColor = color;
+      },
       onWater: () => this.waterTree(),
       onStartPlacing: (type) => this.startPlacing(type),
       onCancelPlacing: () => this.cancelPlacing(),
@@ -221,6 +230,14 @@ export class SideTreeWidget {
   }
 
   refreshLabels(): void {
+    const settings = this.host.getSettings();
+    const now = this.host.getNow?.() ?? new Date();
+    if (
+      this.placingDecoration &&
+      !isDecorationTypeActive(this.placingDecoration, settings.tree, now)
+    ) {
+      this.cancelPlacing();
+    }
     this.dockMenu.refreshLabels();
   }
 
@@ -248,14 +265,14 @@ export class SideTreeWidget {
 
   private startPlacing(type: DecorationType): void {
     this.placingDecoration = type;
-    this.dockMenu.setPlacingMode(true);
+    this.dockMenu.setPlacingMode(true, type);
   }
 
   private cancelPlacing(): void {
     if (!this.placingDecoration) return;
     this.placingDecoration = null;
     this.pointerPos = null;
-    this.dockMenu.setPlacingMode(false);
+    this.dockMenu.setPlacingMode(false, null);
   }
 
   private bindEvents(): void {
@@ -492,6 +509,7 @@ export class SideTreeWidget {
         normX: clamp(px / Math.max(1, this.width), 0.03, 0.97),
         normY: clamp(py / Math.max(1, this.height), 0.03, 0.97),
         ...(anchor ? { branchId: anchor.branchId, branchT: anchor.branchT } : {}),
+        ...(type === "bauble" ? { color: this.placingBaubleColor } : {}),
       };
       this.host.updateState((s) => ({
         ...s,
@@ -674,6 +692,7 @@ export class SideTreeWidget {
       weather: weatherWithOverlap,
       decorations: state.decorations,
       placingDecoration: this.placingDecoration,
+      placingBaubleColor: this.placingBaubleColor,
       pointerPos: this.pointerPos,
       isLightTheme,
     });

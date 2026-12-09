@@ -1,11 +1,16 @@
 import {
+  BAUBLE_COLORS,
   createInitialTreeState,
+  DEFAULT_DECORATION_PACKAGES,
   DEFAULT_SETTINGS,
   DEFAULT_TREE_SETTINGS,
   MAX_TREE_DECORATIONS,
   MAX_TREE_LANTERNS,
   PARIS_DEFAULT_LOCATION,
+  type BaubleColor,
   type CityLocation,
+  type DecorationPackageId,
+  type DecorationPackageMode,
   type DecorationType,
   type EffectIntensity,
   type OverlaySide,
@@ -61,7 +66,15 @@ const VALID_VISITOR_FREQ = new Set<VisitorFrequency>([
   "normal",
   "lively",
 ]);
-const VALID_DECO_TYPES = new Set<DecorationType>(["lantern", "birdhouse"]);
+const VALID_DECO_TYPES = new Set<DecorationType>([
+  "lantern",
+  "birdhouse",
+  "bauble",
+  "garland",
+]);
+const VALID_BAUBLE_COLORS = new Set<BaubleColor>(BAUBLE_COLORS);
+const VALID_PACKAGE_MODES = new Set<DecorationPackageMode>(["auto", "enabled", "disabled"]);
+const PACKAGE_IDS: readonly DecorationPackageId[] = ["default", "christmas"];
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -138,7 +151,10 @@ function sanitizeWeatherSnapshot(raw: unknown): WeatherSnapshot | null {
 }
 
 export function sanitizeTreeSettings(raw: unknown): TreeSettings {
-  const settings: TreeSettings = { ...DEFAULT_TREE_SETTINGS };
+  const settings: TreeSettings = {
+    ...DEFAULT_TREE_SETTINGS,
+    decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
+  };
   if (!raw || typeof raw !== "object") return settings;
 
   const rs = raw as Record<string, unknown>;
@@ -189,6 +205,16 @@ export function sanitizeTreeSettings(raw: unknown): TreeSettings {
   }
   if (typeof rs.showSoilInfo === "boolean") {
     settings.showSoilInfo = rs.showSoilInfo;
+  }
+  if (rs.decorationPackages && typeof rs.decorationPackages === "object") {
+    const rawPackages = rs.decorationPackages as Record<string, unknown>;
+    for (const pkgId of PACKAGE_IDS) {
+      const mode = rawPackages[pkgId];
+      if (typeof mode === "string" && VALID_PACKAGE_MODES.has(mode as DecorationPackageMode)) {
+        settings.decorationPackages[pkgId] =
+          pkgId === "default" && mode === "auto" ? "enabled" : (mode as DecorationPackageMode);
+      }
+    }
   }
   return settings;
 }
@@ -256,6 +282,13 @@ export function sanitizeTreeState(raw: unknown, now = Date.now()): TreeState {
       }
       if (typeof d.branchT === "number" && Number.isFinite(d.branchT)) {
         deco.branchT = clampNumber(d.branchT, 0, 1, 0.5);
+      }
+      if (
+        d.type === "bauble" &&
+        typeof d.color === "string" &&
+        VALID_BAUBLE_COLORS.has(d.color as BaubleColor)
+      ) {
+        deco.color = d.color as BaubleColor;
       }
       validDecos.push(deco);
     }

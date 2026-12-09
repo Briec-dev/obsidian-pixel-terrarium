@@ -40,10 +40,20 @@ export type TreeStage =
   | "mature"
   | "ancient";
 
-export type DecorationType = "lantern" | "birdhouse";
+export type DecorationType = "lantern" | "birdhouse" | "bauble" | "garland";
+
+export const BAUBLE_COLORS = ["red", "gold", "green", "blue", "purple", "pink", "silver"] as const;
+
+export type BaubleColor = (typeof BAUBLE_COLORS)[number];
+
+export type DecorationPackageId = "default" | "christmas";
+
+export type DecorationPackageMode = "auto" | "enabled" | "disabled";
+
+export type DecorationPackagesConfig = Record<DecorationPackageId, DecorationPackageMode>;
 
 export const MAX_TREE_LANTERNS = 15;
-export const MAX_TREE_DECORATIONS = 20;
+export const MAX_TREE_DECORATIONS = 25;
 
 export interface PlacedDecoration {
   id: string;
@@ -56,6 +66,8 @@ export interface PlacedDecoration {
   branchId?: string;
   /** Optional normalized position t in [0..1] along the anchored branch */
   branchT?: number;
+  /** Selected color variant for baubles */
+  color?: BaubleColor;
 }
 
 export interface CityLocation {
@@ -91,6 +103,7 @@ export interface TreeSettings {
   growthSpeedMultiplier: number;
   visitorFrequency: VisitorFrequency;
   showSoilInfo: boolean;
+  decorationPackages: DecorationPackagesConfig;
 }
 
 export interface TreeState {
@@ -187,6 +200,11 @@ export const PARIS_DEFAULT_LOCATION: CityLocation = {
   timezone: "Europe/Paris",
 };
 
+export const DEFAULT_DECORATION_PACKAGES: DecorationPackagesConfig = {
+  default: "enabled",
+  christmas: "auto",
+};
+
 export const DEFAULT_TREE_SETTINGS: TreeSettings = {
   visible: true,
   overlaySide: "right",
@@ -198,6 +216,7 @@ export const DEFAULT_TREE_SETTINGS: TreeSettings = {
   growthSpeedMultiplier: 1,
   visitorFrequency: "normal",
   showSoilInfo: true,
+  decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
 };
 
 export const DEFAULT_SETTINGS: PixelWeatherSettings = {
@@ -217,7 +236,10 @@ export const DEFAULT_SETTINGS: PixelWeatherSettings = {
   reactToTyping: true,
   refreshIntervalMinutes: 30,
   treeWeatherInteractions: true,
-  tree: { ...DEFAULT_TREE_SETTINGS },
+  tree: {
+    ...DEFAULT_TREE_SETTINGS,
+    decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
+  },
 };
 
 export function createInitialTreeState(now = Date.now()): TreeState {

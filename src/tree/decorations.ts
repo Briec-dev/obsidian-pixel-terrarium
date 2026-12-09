@@ -1,7 +1,9 @@
-import { clamp } from "../shared/math";
+import { clamp, hashString } from "../shared/math";
 import {
+  BAUBLE_COLORS,
   MAX_TREE_DECORATIONS,
   MAX_TREE_LANTERNS,
+  type BaubleColor,
   type DecorationType,
   type PlacedDecoration,
   type TimeOfDay,
@@ -18,6 +20,12 @@ export function hitTestDecoration(
     const d = decorations[i];
     const dx = d.normX * width;
     const dy = d.normY * height;
+    if (d.type === "garland") {
+      if (Math.abs(x - dx) <= 30 && y >= dy - 12 && y <= dy + 22) {
+        return d;
+      }
+      continue;
+    }
     if (Math.hypot(x - dx, y - dy) <= 16) {
       return d;
     }
@@ -269,6 +277,226 @@ export function drawLanternAmbientGlow(
   ctx.restore();
 }
 
+const BAUBLE_PALETTES_BY_COLOR: Record<
+  BaubleColor,
+  { base: string; highlight: string; shade: string }
+> = {
+  red: { base: "#dc2626", highlight: "#fca5a5", shade: "#991b1b" },
+  gold: { base: "#eab308", highlight: "#fef08a", shade: "#a16207" },
+  green: { base: "#16a34a", highlight: "#86efac", shade: "#166534" },
+  blue: { base: "#2563eb", highlight: "#93c5fd", shade: "#1e40af" },
+  purple: { base: "#c026d3", highlight: "#f0abfc", shade: "#86198f" },
+  pink: { base: "#ec4899", highlight: "#f9a8d4", shade: "#9d174d" },
+  silver: { base: "#cbd5e1", highlight: "#f8fafc", shade: "#64748b" },
+};
+
+const GARLAND_BULB_COLORS = [
+  { lit: "#ff4d4f", dim: "#8c2325" },
+  { lit: "#ffe066", dim: "#8a7222" },
+  { lit: "#34d399", dim: "#1b6b4d" },
+  { lit: "#60a5fa", dim: "#264e82" },
+] as const;
+
+export function resolveBaubleColor(color: BaubleColor | undefined, decoId: string): BaubleColor {
+  if (color && color in BAUBLE_PALETTES_BY_COLOR) {
+    return color;
+  }
+  if (!decoId || decoId === "preview") {
+    return "red";
+  }
+  return BAUBLE_COLORS[hashString(decoId, 17) % BAUBLE_COLORS.length];
+}
+
+function drawCachedPixelGlow(
+  pctx: CanvasRenderingContext2D,
+  cache: LanternGlowCache,
+  cx: number,
+  cy: number,
+  pw: number,
+  ph: number,
+  glowRadius: number,
+  isDark: boolean,
+  isLightTheme: boolean,
+  flickerStep: number,
+): void {
+  const glowCanvas = cache.getPixelGlowCanvas(glowRadius, isDark, isLightTheme, flickerStep);
+  if (glowCanvas) {
+    pctx.drawImage(glowCanvas, cx - glowRadius, cy - glowRadius);
+    return;
+  }
+  const glowSpans = getLanternPixelGlowSpans(glowRadius, isDark, isLightTheme, flickerStep);
+  let lastGlowFill = "";
+  for (let i = 0; i < glowSpans.length; i++) {
+    const sp = glowSpans[i];
+    const py = cy + sp.dy;
+    if (py < 0 || py >= ph) continue;
+    const x0 = Math.max(0, cx + sp.dx);
+    const x1 = Math.min(pw, cx + sp.dx + sp.len);
+    if (x1 <= x0) continue;
+    if (sp.fill !== lastGlowFill) {
+      pctx.fillStyle = sp.fill;
+      lastGlowFill = sp.fill;
+    }
+    pctx.fillRect(x0, py, x1 - x0, 1);
+  }
+}
+
+function drawLanternDecoration(
+  pctx: CanvasRenderingContext2D,
+  cache: LanternGlowCache,
+  ax: number,
+  ay: number,
+  pw: number,
+  ph: number,
+  timeOfDay: TimeOfDay,
+  windTime: number,
+  windStrength: number,
+  snowCover: number,
+  isLightTheme: boolean,
+  isGhost: boolean,
+): void {
+  const sway = isGhost ? 0 : Math.round(Math.sin(windTime * 2.1 + ax * 0.3) * 0.6 * windStrength);
+  const isDark = timeOfDay === "night" || timeOfDay === "dusk";
+  const flicker = 0.85 + 0.15 * Math.sin(windTime * 8.5 + ax);
+  const flickerStep = clamp(Math.round(((flicker - 0.7) / 0.3) * 8), 0, 8);
+  const glowRadius = isDark ? 6 : 4;
+  const cx = ax + sway;
+  const cy = ay + 1;
+
+  drawCachedPixelGlow(pctx, cache, cx, cy, pw, ph, glowRadius, isDark, isLightTheme, flickerStep);
+
+  pctx.fillStyle = "#4b382a";
+  pctx.fillRect(ax, ay - 3, 1, 2);
+  pctx.fillStyle = "#2d2420";
+  pctx.fillRect(cx - 1, ay - 1, 3, 1);
+  pctx.fillStyle = "#ffb944";
+  pctx.fillRect(cx - 1, ay, 3, 2);
+  pctx.fillStyle = "#fff7c8";
+  pctx.fillRect(cx, ay, 1, 2);
+  pctx.fillStyle = "#2d2420";
+  pctx.fillRect(cx - 1, ay + 2, 3, 1);
+  if (!isGhost && snowCover > 0.35) {
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(cx - 1, ay - 2, 3, 1);
+  }
+}
+
+function drawBirdhouseDecoration(
+  pctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  snowCover: number,
+  isGhost: boolean,
+): void {
+  pctx.fillStyle = "#a6754b";
+  pctx.fillRect(ax - 2, ay - 1, 4, 3);
+  pctx.fillStyle = "#6c462c";
+  pctx.fillRect(ax - 2, ay - 2, 4, 1);
+  pctx.fillStyle = "#22160f";
+  pctx.fillRect(ax, ay, 1, 1);
+  if (!isGhost && snowCover > 0.35) {
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(ax - 2, ay - 3, 4, 1);
+  }
+}
+
+function drawBaubleDecoration(
+  pctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  windTime: number,
+  windStrength: number,
+  snowCover: number,
+  isLightTheme: boolean,
+  isGhost: boolean,
+  decoId: string,
+  baubleColor?: BaubleColor,
+): void {
+  const sway = isGhost ? 0 : Math.round(Math.sin(windTime * 2.4 + ax * 0.37) * 0.5 * windStrength);
+  const cx = ax + sway;
+  const resolvedColor = resolveBaubleColor(baubleColor, decoId);
+  const pal = BAUBLE_PALETTES_BY_COLOR[resolvedColor];
+
+  pctx.fillStyle = isLightTheme ? "#6b543e" : "#b89f78";
+  pctx.fillRect(ax, ay - 2, 1, 1);
+  pctx.fillStyle = "#eab308";
+  pctx.fillRect(cx - 1, ay - 1, 2, 1);
+
+  pctx.fillStyle = pal.base;
+  pctx.fillRect(cx - 1, ay, 2, 1);
+  pctx.fillRect(cx - 2, ay + 1, 4, 2);
+  pctx.fillRect(cx - 1, ay + 3, 2, 1);
+
+  pctx.fillStyle = pal.shade;
+  pctx.fillRect(cx + 1, ay + 2, 1, 1);
+  pctx.fillRect(cx - 1, ay + 3, 2, 1);
+
+  pctx.fillStyle = pal.highlight;
+  pctx.fillRect(cx - 1, ay + 1, 1, 1);
+  if (!isGhost && Math.sin(windTime * 3.2 + ax) > 0.75) {
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(cx - 1, ay + 1, 1, 1);
+  }
+
+  if (!isGhost && snowCover > 0.35) {
+    pctx.fillStyle = "#ffffff";
+    pctx.fillRect(cx - 1, ay - 2, 2, 1);
+  }
+}
+
+function drawGarlandDecoration(
+  pctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  pw: number,
+  ph: number,
+  timeOfDay: TimeOfDay,
+  windTime: number,
+  windStrength: number,
+  snowCover: number,
+  isLightTheme: boolean,
+  isGhost: boolean,
+  decoId: string,
+): void {
+  const halfSpan = clamp(Math.round(pw * 0.14), 6, 11);
+  const sag = Math.max(3, Math.round(halfSpan * 0.42));
+  const centerSway = isGhost ? 0 : Math.sin(windTime * 2.0 + ay * 0.25) * 0.7 * windStrength;
+  const colorOffset = hashString(decoId || "garland", 3) % GARLAND_BULB_COLORS.length;
+  const isDark = timeOfDay === "night" || timeOfDay === "dusk";
+
+  const cordColor = isLightTheme ? "#a67408" : "#d9a426";
+  const claspColor = "#fde047";
+
+  for (let dx = -halfSpan; dx <= halfSpan; dx++) {
+    const u = dx / halfSpan;
+    const curveFrac = 1 - u * u;
+    const px = Math.round(ax + dx + centerSway * curveFrac);
+    const py = Math.round(ay + sag * curveFrac);
+    if (px < 0 || px >= pw || py < 0 || py >= ph) continue;
+
+    pctx.fillStyle = Math.abs(dx) === halfSpan ? claspColor : cordColor;
+    pctx.fillRect(px, py, 1, 1);
+
+    if ((dx + halfSpan) % 3 === 1 && py + 1 < ph) {
+      const bulbIdx = (Math.floor((dx + halfSpan) / 3) + colorOffset) % GARLAND_BULB_COLORS.length;
+      const bulb = GARLAND_BULB_COLORS[bulbIdx];
+      const twinkle = Math.sin(windTime * 3.8 + dx * 0.9 + ax * 0.2);
+      const isLit = isGhost || twinkle > -0.25;
+      pctx.fillStyle = isLit ? bulb.lit : bulb.dim;
+      pctx.fillRect(px, py + 1, 1, 1);
+      if (!isGhost && isLit && (isDark || twinkle > 0.6)) {
+        pctx.fillStyle = "#ffffff";
+        pctx.fillRect(px, py, 1, 1);
+      }
+    }
+
+    if (!isGhost && snowCover > 0.45 && Math.abs(dx) % 4 === 0 && py - 1 >= 0) {
+      pctx.fillStyle = "#ffffff";
+      pctx.fillRect(px, py - 1, 1, 1);
+    }
+  }
+}
+
 export function drawPixelDecoration(
   pctx: CanvasRenderingContext2D,
   cache: LanternGlowCache,
@@ -283,66 +511,63 @@ export function drawPixelDecoration(
   snowCover: number,
   isLightTheme: boolean,
   isGhost: boolean,
+  decoId = "",
+  baubleColor?: BaubleColor,
 ): void {
   pctx.save();
   if (isGhost) {
     pctx.globalAlpha = 0.65;
   }
-  if (type === "lantern") {
-    const sway = isGhost ? 0 : Math.round(Math.sin(windTime * 2.1 + ax * 0.3) * 0.6 * windStrength);
-    const isDark = timeOfDay === "night" || timeOfDay === "dusk";
-    const flicker = 0.85 + 0.15 * Math.sin(windTime * 8.5 + ax);
-    const flickerStep = clamp(Math.round(((flicker - 0.7) / 0.3) * 8), 0, 8);
-    const glowRadius = isDark ? 6 : 4;
-    const cx = ax + sway;
-    const cy = ay + 1;
-
-    const glowCanvas = cache.getPixelGlowCanvas(glowRadius, isDark, isLightTheme, flickerStep);
-    if (glowCanvas) {
-      pctx.drawImage(glowCanvas, cx - glowRadius, cy - glowRadius);
-    } else {
-      const glowSpans = getLanternPixelGlowSpans(glowRadius, isDark, isLightTheme, flickerStep);
-      let lastGlowFill = "";
-      for (let i = 0; i < glowSpans.length; i++) {
-        const sp = glowSpans[i];
-        const py = cy + sp.dy;
-        if (py < 0 || py >= ph) continue;
-        const x0 = Math.max(0, cx + sp.dx);
-        const x1 = Math.min(pw, cx + sp.dx + sp.len);
-        if (x1 <= x0) continue;
-        if (sp.fill !== lastGlowFill) {
-          pctx.fillStyle = sp.fill;
-          lastGlowFill = sp.fill;
-        }
-        pctx.fillRect(x0, py, x1 - x0, 1);
-      }
-    }
-
-    pctx.fillStyle = "#4b382a";
-    pctx.fillRect(ax, ay - 3, 1, 2);
-    pctx.fillStyle = "#2d2420";
-    pctx.fillRect(cx - 1, ay - 1, 3, 1);
-    pctx.fillStyle = "#ffb944";
-    pctx.fillRect(cx - 1, ay, 3, 2);
-    pctx.fillStyle = "#fff7c8";
-    pctx.fillRect(cx, ay, 1, 2);
-    pctx.fillStyle = "#2d2420";
-    pctx.fillRect(cx - 1, ay + 2, 3, 1);
-    if (!isGhost && snowCover > 0.35) {
-      pctx.fillStyle = "#ffffff";
-      pctx.fillRect(cx - 1, ay - 2, 3, 1);
-    }
-  } else {
-    pctx.fillStyle = "#a6754b";
-    pctx.fillRect(ax - 2, ay - 1, 4, 3);
-    pctx.fillStyle = "#6c462c";
-    pctx.fillRect(ax - 2, ay - 2, 4, 1);
-    pctx.fillStyle = "#22160f";
-    pctx.fillRect(ax, ay, 1, 1);
-    if (!isGhost && snowCover > 0.35) {
-      pctx.fillStyle = "#ffffff";
-      pctx.fillRect(ax - 2, ay - 3, 4, 1);
-    }
+  switch (type) {
+    case "lantern":
+      drawLanternDecoration(
+        pctx,
+        cache,
+        ax,
+        ay,
+        pw,
+        ph,
+        timeOfDay,
+        windTime,
+        windStrength,
+        snowCover,
+        isLightTheme,
+        isGhost,
+      );
+      break;
+    case "birdhouse":
+      drawBirdhouseDecoration(pctx, ax, ay, snowCover, isGhost);
+      break;
+    case "bauble":
+      drawBaubleDecoration(
+        pctx,
+        ax,
+        ay,
+        windTime,
+        windStrength,
+        snowCover,
+        isLightTheme,
+        isGhost,
+        decoId,
+        baubleColor,
+      );
+      break;
+    case "garland":
+      drawGarlandDecoration(
+        pctx,
+        ax,
+        ay,
+        pw,
+        ph,
+        timeOfDay,
+        windTime,
+        windStrength,
+        snowCover,
+        isLightTheme,
+        isGhost,
+        decoId,
+      );
+      break;
   }
   pctx.restore();
 }

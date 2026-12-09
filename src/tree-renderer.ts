@@ -48,6 +48,7 @@ import {
   type WateringCanAnimState,
 } from "./tree/watering-can";
 import type {
+  BaubleColor,
   BranchNode,
   DecorationType,
   PlacedDecoration,
@@ -81,6 +82,7 @@ export interface RenderContextData {
   weather: TreeWeatherInput;
   decorations: PlacedDecoration[];
   placingDecoration: DecorationType | null;
+  placingBaubleColor?: BaubleColor;
   pointerPos: { x: number; y: number } | null;
   isLightTheme?: boolean;
 }
@@ -625,6 +627,8 @@ export class TreeSimulation {
         this.snowCover,
         isLight,
         false,
+        deco.id,
+        deco.color,
       );
     }
 
@@ -645,6 +649,8 @@ export class TreeSimulation {
         this.snowCover,
         isLight,
         true,
+        "preview",
+        data.placingBaubleColor,
       );
     }
 

@@ -2,6 +2,7 @@ import { Setting } from "obsidian";
 import { formatTemplate, getStageLabel, getTranslations } from "../i18n";
 import { getTreeStage } from "../tree/growth";
 import type {
+  DecorationPackageMode,
   OverlaySide,
   PixelWeatherSettings,
   SeasonOverride,
@@ -192,6 +193,43 @@ export function renderTreeSection(
       tg.setValue(treeCfg.showSoilInfo).onChange(async (val) => {
         await host.updateTreeSettings({ showSoilInfo: val });
       }),
+    );
+
+  new Setting(bodyEl).setName(t.settings.decoPackagesHeader).setHeading();
+
+  new Setting(bodyEl)
+    .setName(t.settings.decoPackageDefaultName)
+    .setDesc(t.settings.decoPackageDefaultDesc)
+    .addToggle((tg) =>
+      tg
+        .setValue(treeCfg.decorationPackages.default !== "disabled")
+        .onChange(async (val) => {
+          await host.updateTreeSettings({
+            decorationPackages: {
+              ...treeCfg.decorationPackages,
+              default: val ? "enabled" : "disabled",
+            },
+          });
+        }),
+    );
+
+  new Setting(bodyEl)
+    .setName(t.settings.decoPackageChristmasName)
+    .setDesc(t.settings.decoPackageChristmasDesc)
+    .addDropdown((dd) =>
+      dd
+        .addOption("auto", t.settings.decoPackageModeAutoChristmas)
+        .addOption("enabled", t.settings.decoPackageModeEnabled)
+        .addOption("disabled", t.settings.decoPackageModeDisabled)
+        .setValue(treeCfg.decorationPackages.christmas)
+        .onChange(async (val) => {
+          await host.updateTreeSettings({
+            decorationPackages: {
+              ...treeCfg.decorationPackages,
+              christmas: val as DecorationPackageMode,
+            },
+          });
+        }),
     );
 
   new Setting(bodyEl).setName(t.settings.previewHeader).setHeading();

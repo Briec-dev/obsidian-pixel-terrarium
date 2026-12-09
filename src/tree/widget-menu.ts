@@ -1,17 +1,23 @@
 import { Platform, setIcon } from "obsidian";
 import { formatTemplate, getStageLabel, getTranslations } from "../i18n";
 import { toCachedRect, type CachedRect } from "../shared/geometry";
-import type {
-  DecorationType,
-  PixelWeatherSettings,
-  TreeSkeleton,
-  TreeState,
+import { getActiveDecorationTypes } from "./decoration-packages";
+import {
+  BAUBLE_COLORS,
+  type BaubleColor,
+  type DecorationType,
+  type PixelWeatherSettings,
+  type TreeSkeleton,
+  type TreeState,
 } from "../types";
 
 export interface DockMenuCallbacks {
   getSettings: () => PixelWeatherSettings;
   getState: () => TreeState;
   getSkeleton: () => TreeSkeleton;
+  getNow?: () => Date;
+  getBaubleColor: () => BaubleColor;
+  onSelectBaubleColor: (color: BaubleColor) => void;
   onWater: () => void;
   onStartPlacing: (type: DecorationType) => void;
   onCancelPlacing: () => void;
@@ -27,6 +33,7 @@ export class TreeDockMenu {
   private readonly menuToggleBtn: HTMLButtonElement;
   private readonly cancelPlaceBtn: HTMLButtonElement;
   private readonly cancelPlaceLabelEl: HTMLElement;
+  private readonly dockSwatchesEl: HTMLElement;
   private readonly popoverEl: HTMLElement;
   private readonly statusEl: HTMLElement;
   private readonly thirstyDotEl: HTMLElement;
@@ -55,6 +62,13 @@ export class TreeDockMenu {
     setIcon(cancelIcon, "x");
     this.cancelPlaceLabelEl = this.cancelPlaceBtn.createSpan({
       cls: "side-tree-cancel-label",
+    });
+
+    this.dockSwatchesEl = this.controlsDockEl.createDiv({
+      cls: "side-tree-dock-swatches is-hidden",
+      attr: {
+        role: "group",
+      },
     });
 
     this.thirstyDotEl = this.controlsDockEl.createDiv({
@@ -117,9 +131,34 @@ export class TreeDockMenu {
     this.menuToggleBtn.setAttr("aria-label", t.menuTooltip);
     this.cancelPlaceBtn.setAttr("aria-label", t.cancelPlacingTooltip);
     this.cancelPlaceLabelEl.setText(t.cancelPlacing);
+    this.dockSwatchesEl.setAttr("aria-label", t.baubleColorLabel);
     this.lastStatusText = "";
     this.lastThirstyLabel = "";
+    this.buildDockSwatches();
     this.buildPopover();
+  }
+
+  private buildDockSwatches(): void {
+    const settings = this.callbacks.getSettings();
+    const t = getTranslations(settings.language).tree;
+    const selectedColor = this.callbacks.getBaubleColor();
+
+    this.dockSwatchesEl.empty();
+    for (const color of BAUBLE_COLORS) {
+      const btn = this.dockSwatchesEl.createEl("button", {
+        cls: `side-tree-bauble-swatch is-${color}${selectedColor === color ? " is-selected" : ""}`,
+        type: "button",
+        attr: {
+          "aria-label": t.baubleColors[color],
+          "aria-pressed": String(selectedColor === color),
+        },
+      });
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.callbacks.onSelectBaubleColor(color);
+        this.buildDockSwatches();
+      });
+    }
   }
 
   buildPopover(): void {
@@ -129,6 +168,8 @@ export class TreeDockMenu {
     const settings = this.callbacks.getSettings();
     const state = this.callbacks.getState();
     const t = getTranslations(settings.language).tree;
+    const now = this.callbacks.getNow?.() ?? new Date();
+    const activeDecorations = getActiveDecorationTypes(settings.tree, now);
 
     const addItem = (icon: string, label: string, onClick: () => void) => {
       const btn = this.popoverEl.createEl("button", {
@@ -151,9 +192,18 @@ export class TreeDockMenu {
     // 1. Water
     addItem("droplet", t.water, () => this.callbacks.onWater());
 
-    // 2. Decorations
-    addItem("flame", t.placeLantern, () => this.callbacks.onStartPlacing("lantern"));
-    addItem("home", t.placeBirdhouse, () => this.callbacks.onStartPlacing("birdhouse"));
+    // 2. Active decoration packages
+    for (const decoType of activeDecorations) {
+      if (decoType === "lantern") {
+        addItem("flame", t.placeLantern, () => this.callbacks.onStartPlacing("lantern"));
+      } else if (decoType === "birdhouse") {
+        addItem("home", t.placeBirdhouse, () => this.callbacks.onStartPlacing("birdhouse"));
+      } else if (decoType === "bauble") {
+        addItem("circle-dot", t.placeBauble, () => this.callbacks.onStartPlacing("bauble"));
+      } else if (decoType === "garland") {
+        addItem("sparkles", t.placeGarland, () => this.callbacks.onStartPlacing("garland"));
+      }
+    }
 
     if (state.decorations.length > 0) {
       addItem("trash-2", t.clearDecorations, () => {
@@ -188,10 +238,15 @@ export class TreeDockMenu {
     this.callbacks.onDockLayoutChanged();
   }
 
-  setPlacingMode(active: boolean): void {
+  setPlacingMode(active: boolean, placingType: DecorationType | null = null): void {
     this.rootEl.toggleClass("is-placing", active);
     this.containerEl.toggleClass("is-placing", active);
     this.cancelPlaceBtn.toggleClass("is-hidden", !active);
+    const showBaubleSwatches = active && placingType === "bauble";
+    this.dockSwatchesEl.toggleClass("is-hidden", !showBaubleSwatches);
+    if (showBaubleSwatches) {
+      this.buildDockSwatches();
+    }
     this.callbacks.onDockLayoutChanged();
   }
 

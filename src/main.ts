@@ -665,6 +665,7 @@ export default class PixelWeatherPlugin extends Plugin implements SettingsHostPl
       width: `${treeCfg.overlayWidth}px`,
       opacity: String(treeCfg.overlayOpacity),
     });
+    this.treeWidget?.refreshLabels();
     this.treeWidget?.onVisibilityChanged(effectivelyVisible);
   }
 

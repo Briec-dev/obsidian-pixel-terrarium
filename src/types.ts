@@ -52,6 +52,20 @@ export type DecorationPackageMode = "auto" | "enabled" | "disabled";
 
 export type DecorationPackagesConfig = Record<DecorationPackageId, DecorationPackageMode>;
 
+export type FireworksMode = "auto" | "enabled" | "disabled";
+
+export interface BirthdayFireworksConfig {
+  enabled: boolean;
+  /** Calendar month 1..12 */
+  month: number;
+  /** Calendar day 1..31 */
+  day: number;
+  /** Hour 0..23 */
+  hour: number;
+  /** Minute 0..59 */
+  minute: number;
+}
+
 export const MAX_TREE_LANTERNS = 15;
 export const MAX_TREE_DECORATIONS = 25;
 
@@ -104,6 +118,8 @@ export interface TreeSettings {
   visitorFrequency: VisitorFrequency;
   showSoilInfo: boolean;
   decorationPackages: DecorationPackagesConfig;
+  fireworksMode: FireworksMode;
+  birthdayFireworks: BirthdayFireworksConfig;
 }
 
 export interface TreeState {
@@ -205,6 +221,14 @@ export const DEFAULT_DECORATION_PACKAGES: DecorationPackagesConfig = {
   christmas: "auto",
 };
 
+export const DEFAULT_BIRTHDAY_FIREWORKS: BirthdayFireworksConfig = {
+  enabled: false,
+  month: 1,
+  day: 1,
+  hour: 0,
+  minute: 0,
+};
+
 export const DEFAULT_TREE_SETTINGS: TreeSettings = {
   visible: true,
   overlaySide: "right",
@@ -217,6 +241,8 @@ export const DEFAULT_TREE_SETTINGS: TreeSettings = {
   visitorFrequency: "normal",
   showSoilInfo: true,
   decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
+  fireworksMode: "auto",
+  birthdayFireworks: { ...DEFAULT_BIRTHDAY_FIREWORKS },
 };
 
 export const DEFAULT_SETTINGS: PixelWeatherSettings = {
@@ -239,6 +265,7 @@ export const DEFAULT_SETTINGS: PixelWeatherSettings = {
   tree: {
     ...DEFAULT_TREE_SETTINGS,
     decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
+    birthdayFireworks: { ...DEFAULT_BIRTHDAY_FIREWORKS },
   },
 };
 

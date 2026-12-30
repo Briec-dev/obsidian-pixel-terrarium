@@ -1,6 +1,7 @@
 import {
   BAUBLE_COLORS,
   createInitialTreeState,
+  DEFAULT_BIRTHDAY_FIREWORKS,
   DEFAULT_DECORATION_PACKAGES,
   DEFAULT_SETTINGS,
   DEFAULT_TREE_SETTINGS,
@@ -8,11 +9,13 @@ import {
   MAX_TREE_LANTERNS,
   PARIS_DEFAULT_LOCATION,
   type BaubleColor,
+  type BirthdayFireworksConfig,
   type CityLocation,
   type DecorationPackageId,
   type DecorationPackageMode,
   type DecorationType,
   type EffectIntensity,
+  type FireworksMode,
   type OverlaySide,
   type PixelWeatherData,
   type PlacedDecoration,
@@ -74,7 +77,39 @@ const VALID_DECO_TYPES = new Set<DecorationType>([
 ]);
 const VALID_BAUBLE_COLORS = new Set<BaubleColor>(BAUBLE_COLORS);
 const VALID_PACKAGE_MODES = new Set<DecorationPackageMode>(["auto", "enabled", "disabled"]);
+const VALID_FIREWORKS_MODES = new Set<FireworksMode>(["auto", "enabled", "disabled"]);
 const PACKAGE_IDS: readonly DecorationPackageId[] = ["default", "christmas"];
+const MAX_DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+export function getMaxDaysInMonth(month: number): number {
+  const m = Math.min(12, Math.max(1, Math.round(month)));
+  return MAX_DAYS_IN_MONTH[m - 1];
+}
+
+function sanitizeBirthdayFireworks(raw: unknown): BirthdayFireworksConfig {
+  const cfg: BirthdayFireworksConfig = { ...DEFAULT_BIRTHDAY_FIREWORKS };
+  if (!raw || typeof raw !== "object") return cfg;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.enabled === "boolean") {
+    cfg.enabled = obj.enabled;
+  }
+  if (typeof obj.month === "number" && Number.isFinite(obj.month)) {
+    cfg.month = Math.round(clampNumber(obj.month, 1, 12, DEFAULT_BIRTHDAY_FIREWORKS.month));
+  }
+  const maxDay = getMaxDaysInMonth(cfg.month);
+  if (typeof obj.day === "number" && Number.isFinite(obj.day)) {
+    cfg.day = Math.round(clampNumber(obj.day, 1, maxDay, DEFAULT_BIRTHDAY_FIREWORKS.day));
+  } else {
+    cfg.day = Math.min(cfg.day, maxDay);
+  }
+  if (typeof obj.hour === "number" && Number.isFinite(obj.hour)) {
+    cfg.hour = Math.round(clampNumber(obj.hour, 0, 23, DEFAULT_BIRTHDAY_FIREWORKS.hour));
+  }
+  if (typeof obj.minute === "number" && Number.isFinite(obj.minute)) {
+    cfg.minute = Math.round(clampNumber(obj.minute, 0, 59, DEFAULT_BIRTHDAY_FIREWORKS.minute));
+  }
+  return cfg;
+}
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -154,6 +189,7 @@ export function sanitizeTreeSettings(raw: unknown): TreeSettings {
   const settings: TreeSettings = {
     ...DEFAULT_TREE_SETTINGS,
     decorationPackages: { ...DEFAULT_DECORATION_PACKAGES },
+    birthdayFireworks: { ...DEFAULT_BIRTHDAY_FIREWORKS },
   };
   if (!raw || typeof raw !== "object") return settings;
 
@@ -215,6 +251,12 @@ export function sanitizeTreeSettings(raw: unknown): TreeSettings {
           pkgId === "default" && mode === "auto" ? "enabled" : (mode as DecorationPackageMode);
       }
     }
+  }
+  if (typeof rs.fireworksMode === "string" && VALID_FIREWORKS_MODES.has(rs.fireworksMode as FireworksMode)) {
+    settings.fireworksMode = rs.fireworksMode as FireworksMode;
+  }
+  if (rs.birthdayFireworks !== undefined) {
+    settings.birthdayFireworks = sanitizeBirthdayFireworks(rs.birthdayFireworks);
   }
   return settings;
 }

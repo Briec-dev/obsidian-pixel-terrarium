@@ -156,6 +156,22 @@ export interface Translations {
     decoPackageModeEnabled: string;
     decoPackageModeDisabled: string;
     decoPackageNames: Record<DecorationPackageId, string>;
+    fireworksHeader: string;
+    fireworksNewYearName: string;
+    fireworksNewYearDesc: string;
+    fireworksModeAutoNewYear: string;
+    fireworksModeEnabled: string;
+    fireworksModeDisabled: string;
+    birthdayFireworksEnabledName: string;
+    birthdayFireworksEnabledDesc: string;
+    birthdayFireworksDateName: string;
+    birthdayFireworksDateDesc: string;
+    birthdayFireworksTimeName: string;
+    birthdayFireworksTimeDesc: string;
+    months: Record<
+      "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12",
+      string
+    >;
     previewHeader: string;
     previewAgeName: string;
     previewAgeDesc: string;

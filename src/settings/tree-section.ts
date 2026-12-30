@@ -1,8 +1,10 @@
 import { Setting } from "obsidian";
 import { formatTemplate, getStageLabel, getTranslations } from "../i18n";
+import { getMaxDaysInMonth } from "../shared/sanitize";
 import { getTreeStage } from "../tree/growth";
 import type {
   DecorationPackageMode,
+  FireworksMode,
   OverlaySide,
   PixelWeatherSettings,
   SeasonOverride,
@@ -231,6 +233,109 @@ export function renderTreeSection(
           });
         }),
     );
+
+  new Setting(bodyEl).setName(t.settings.fireworksHeader).setHeading();
+
+  new Setting(bodyEl)
+    .setName(t.settings.fireworksNewYearName)
+    .setDesc(t.settings.fireworksNewYearDesc)
+    .addDropdown((dd) =>
+      dd
+        .addOption("auto", t.settings.fireworksModeAutoNewYear)
+        .addOption("enabled", t.settings.fireworksModeEnabled)
+        .addOption("disabled", t.settings.fireworksModeDisabled)
+        .setValue(treeCfg.fireworksMode)
+        .onChange(async (val) => {
+          await host.updateTreeSettings({
+            fireworksMode: val as FireworksMode,
+          });
+        }),
+    );
+
+  new Setting(bodyEl)
+    .setName(t.settings.birthdayFireworksEnabledName)
+    .setDesc(t.settings.birthdayFireworksEnabledDesc)
+    .addToggle((tg) =>
+      tg.setValue(treeCfg.birthdayFireworks.enabled).onChange(async (val) => {
+        await host.updateTreeSettings({
+          birthdayFireworks: {
+            ...treeCfg.birthdayFireworks,
+            enabled: val,
+          },
+        });
+        onRedisplay();
+      }),
+    );
+
+  if (treeCfg.birthdayFireworks.enabled) {
+    const bday = treeCfg.birthdayFireworks;
+    const maxDay = getMaxDaysInMonth(bday.month);
+
+    new Setting(bodyEl)
+      .setName(t.settings.birthdayFireworksDateName)
+      .setDesc(t.settings.birthdayFireworksDateDesc)
+      .addDropdown((dd) => {
+        for (let m = 1; m <= 12; m++) {
+          const key = String(m) as keyof typeof t.settings.months;
+          dd.addOption(key, t.settings.months[key]);
+        }
+        dd.setValue(String(bday.month)).onChange(async (val) => {
+          const nextMonth = Number(val) || 1;
+          const nextDay = Math.min(bday.day, getMaxDaysInMonth(nextMonth));
+          await host.updateTreeSettings({
+            birthdayFireworks: {
+              ...bday,
+              month: nextMonth,
+              day: nextDay,
+            },
+          });
+          onRedisplay();
+        });
+      })
+      .addDropdown((dd) => {
+        for (let d = 1; d <= maxDay; d++) {
+          dd.addOption(String(d), String(d).padStart(2, "0"));
+        }
+        dd.setValue(String(Math.min(bday.day, maxDay))).onChange(async (val) => {
+          await host.updateTreeSettings({
+            birthdayFireworks: {
+              ...bday,
+              day: Number(val) || 1,
+            },
+          });
+        });
+      });
+
+    new Setting(bodyEl)
+      .setName(t.settings.birthdayFireworksTimeName)
+      .setDesc(t.settings.birthdayFireworksTimeDesc)
+      .addDropdown((dd) => {
+        for (let h = 0; h < 24; h++) {
+          dd.addOption(String(h), `${String(h).padStart(2, "0")}h`);
+        }
+        dd.setValue(String(bday.hour)).onChange(async (val) => {
+          await host.updateTreeSettings({
+            birthdayFireworks: {
+              ...bday,
+              hour: Number(val) || 0,
+            },
+          });
+        });
+      })
+      .addDropdown((dd) => {
+        for (let m = 0; m < 60; m++) {
+          dd.addOption(String(m), String(m).padStart(2, "0"));
+        }
+        dd.setValue(String(bday.minute)).onChange(async (val) => {
+          await host.updateTreeSettings({
+            birthdayFireworks: {
+              ...bday,
+              minute: Number(val) || 0,
+            },
+          });
+        });
+      });
+  }
 
   new Setting(bodyEl).setName(t.settings.previewHeader).setHeading();
 

@@ -652,7 +652,7 @@ export class SideTreeWidget {
       hasExternalOverlap: hasRecentExternalOverlap,
     };
 
-    const nowDate = new Date();
+    const nowDate = this.host.getNow?.() ?? new Date();
     const season = resolveSeason(
       settings.tree.seasonOverride,
       nowDate,
@@ -679,6 +679,12 @@ export class SideTreeWidget {
       weatherWithOverlap,
       settings.tree.visitorFrequency,
       state.decorations,
+      nowDate.getTime(),
+      {
+        mode: settings.tree.fireworksMode,
+        birthday: settings.tree.birthdayFireworks,
+        date: nowDate,
+      },
     );
 
     const isLightTheme = this.ownerDoc.body.classList.contains("theme-light");

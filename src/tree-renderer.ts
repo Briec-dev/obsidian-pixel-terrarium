@@ -7,6 +7,10 @@ import {
   hitTestDecoration,
   LanternGlowCache,
 } from "./tree/decorations";
+import {
+  TreeFireworks,
+  type FireworksScheduleState,
+} from "./tree/fireworks";
 import { TreeCollisionMask } from "./tree/mask";
 import {
   DEFAULT_TREE_WEATHER,
@@ -49,8 +53,10 @@ import {
 } from "./tree/watering-can";
 import type {
   BaubleColor,
+  BirthdayFireworksConfig,
   BranchNode,
   DecorationType,
+  FireworksMode,
   PlacedDecoration,
   Season,
   TimeOfDay,
@@ -59,13 +65,21 @@ import type {
   VisitorFrequency,
 } from "./types";
 
+export interface TreeFireworksInput {
+  mode: FireworksMode;
+  birthday: BirthdayFireworksConfig;
+  date?: Date;
+}
+
 export {
   applyAmbientLight,
   DEFAULT_TREE_WEATHER,
   getPalette,
   hitTestDecoration,
   lerpHexColor,
+  TreeFireworks,
   type ActiveVisitor,
+  type FireworksScheduleState,
   type Palette,
   type Particle,
   type ParticleKind,
@@ -103,6 +117,7 @@ export class TreeSimulation {
   private offscreenPixelCanvas: HTMLCanvasElement | null = null;
 
   private collisionMask = new TreeCollisionMask();
+  private fireworks = new TreeFireworks();
   private lanternGlowCache = new LanternGlowCache();
   private litPaletteCache = new LitPaletteCache();
 
@@ -138,6 +153,10 @@ export class TreeSimulation {
 
   getParticleCount(kind?: ParticleKind): number {
     return countParticles(this.particles, kind);
+  }
+
+  getFireworks(): TreeFireworks {
+    return this.fireworks;
   }
 
   getCollisionMask(): { mask: Uint8Array; maskW: number; maskH: number } {
@@ -324,6 +343,7 @@ export class TreeSimulation {
     visitorFrequency: VisitorFrequency,
     decorations: PlacedDecoration[],
     now = Date.now(),
+    fireworksInput?: TreeFireworksInput,
   ): void {
     const dt = clamp(dtSeconds, 0.001, 0.1);
     const activeWeather = weather.enabled && weather.interactionsEnabled;
@@ -475,6 +495,18 @@ export class TreeSimulation {
     );
     this.lastSkeletonHeightFraction = visitorResult.lastHeightFraction;
     this.nextVisitorSpawnAt = visitorResult.nextSpawnAt;
+
+    if (fireworksInput) {
+      this.fireworks.step(
+        dt,
+        safeW,
+        safeH,
+        fireworksInput.date ?? new Date(now),
+        fireworksInput.mode,
+        fireworksInput.birthday,
+        skeleton,
+      );
+    }
   }
 
   private stepSnowCover(dt: number, weather: TreeWeatherInput): void {
@@ -570,6 +602,9 @@ export class TreeSimulation {
 
     pctx.clearRect(0, 0, pw, ph);
     pctx.imageSmoothingEnabled = false;
+
+    // Render seasonal / birthday pixel-art fireworks strictly behind the tree
+    this.fireworks.render(pctx, pw, ph, pixelScale, isLight);
 
     const offsets = this.computeBranchOffsets(skeleton);
 
